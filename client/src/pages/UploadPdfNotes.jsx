@@ -5,7 +5,7 @@ import * as pdfjsLib from "pdfjs-dist";
 import jsPDF from "jspdf";
 import { OutfitRegular } from "../fonts/outfitFonts";
 import { Plus, Trash2, Download, FileText, Key, BookOpen } from "lucide-react";
-
+import axios from "axios";
 import workerSrc from "pdfjs-dist/legacy/build/pdf.worker.min.js?url";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
@@ -36,7 +36,8 @@ const UploadPdfNotes = () => {
     examName: "",
     subjectName: "",
     year: "",
-    duration: ""
+    duration: "",
+    department: ""
   });
   const [rawText, setRawText] = useState("");
   const [topics, setTopics] = useState([]);
@@ -45,6 +46,18 @@ const UploadPdfNotes = () => {
   const [outputType, setOutputType] = useState("");
   const [loadingPdf, setLoadingPdf] = useState(false);
   const [loadingAI, setLoadingAI] = useState(false);
+  console.log(generatedQuestions, "ques");
+
+  // console.log(headerDetails,"header");
+  // console.log(topics,"topics");
+  // console.log(paperStructure,"structu");
+  // console.log(rawText,"raw");
+  // console.log(generatedQuestions,"q");
+
+
+
+
+
 
   // ---------------------------
   // 1️⃣ Read PDF Syllabus
@@ -232,19 +245,22 @@ const UploadPdfNotes = () => {
         };
       });
 
+      console.log(processedSections,"pro");
+      
+
       setGeneratedQuestions(processedSections);
 
       // key-value pair update for header if it came back richer
-      if (data.header) {
-        setHeaderDetails(prev => ({
-          ...prev,
-          collegeName: data.header.institutionName || prev.collegeName,
-          examName: data.header.examTitle || prev.examName,
-          subjectName: data.header.subject || prev.subjectName,
-          year: data.header.grade || prev.year,
-          duration: data.header.timeAllowed || prev.duration,
-        }));
-      }
+      // if (data.header) {
+      //   setHeaderDetails(prev => ({
+      //     ...prev,
+      //     collegeName: data.header.institutionName || prev.collegeName,
+      //     examName: data.header.examTitle || prev.examName,
+      //     subjectName: data.header.subject || prev.subjectName,
+      //     year: data.header.grade || prev.year,
+      //     duration: data.header.timeAllowed || prev.duration,
+      //   }));
+      // }
 
     } catch (error) {
       console.error("Error generating paper:", error);
@@ -257,37 +273,42 @@ const UploadPdfNotes = () => {
   // ---------------------------
   // 5️⃣ Save to LocalStorage
   // ---------------------------
-  const saveToLocalStorage = () => {
-    const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-    if (!currentUser) {
-      alert('Please login to save files');
-      return;
+  const saveToLocalStorage = async () => {
+    try {
+      const currentUser = JSON.parse(localStorage.getItem("currentUser"));
+      console.log(generatedQuestions,"gee");
+      
+      if (!currentUser) {
+        alert("Please login to save files");
+        return;
+      }
+
+      const res = await axios.post(
+        "http://localhost:5000/api/user/createQuestionPaper",
+        {
+          headerDetails,
+          rawText,
+          topics,
+          paperStructure,
+          generatedQuestions,
+          outputType,
+
+        },
+        {
+          withCredentials: true
+        }
+      )
+
+      console.log(res, "qusetin");
+
+
+      if (res.data.success) {
+        alert("Question paper saved successfully!");
+      }
+    } catch (error) {
+      console.error(error);
+      alert("Error saving question paper");
     }
-
-    const savedFiles = JSON.parse(localStorage.getItem('questionPapers') || '[]');
-
-    const fileData = {
-      id: Date.now().toString(),
-      userId: currentUser.id,
-      title: `${outputType.replace("-", " ").toUpperCase()} - ${new Date().toLocaleDateString()}`,
-      outputType,
-      createdAt: new Date().toISOString(),
-      syllabusTopics: topics,
-      paperStructure,
-      generatedQuestions,
-      headerDetails,
-      totalMarks: paperStructure.reduce((sum, s) => sum + s.totalMarks, 0)
-    };
-
-    savedFiles.unshift(fileData); // Add to beginning of array
-
-    // Keep only last 50 files to prevent localStorage overflow
-    if (savedFiles.length > 50) {
-      savedFiles.splice(50);
-    }
-
-    localStorage.setItem('questionPapers', JSON.stringify(savedFiles));
-    alert('Question paper saved successfully!');
   };
 
   // ---------------------------
@@ -384,12 +405,35 @@ const UploadPdfNotes = () => {
     y += 5;
 
     // Document type banner (light grey pill)
-    const docTitle =
-      outputType === "answer-key"
-        ? "ANSWER KEY"
-        : outputType === "questions-answers"
-          ? "QUESTIONS WITH ANSWERS"
-          : "QUESTION PAPER";
+    // const docTitle =
+    //   outputType === "answer-key"
+    //     ? "ANSWER KEY"
+    //     : outputType === "questions-answers"
+    //       ? "QUESTIONS WITH ANSWERS"
+    //       : "QUESTION PAPER";
+
+    // let docTitle;
+
+    // if (outputType === "answer-key") {
+    //   docTitle = "ANSWER KEY";
+    // } else if (outputType === "questions-answers") {
+    //   docTitle = "QUESTIONS WITH ANSWERS";
+    // } else {
+    //   docTitle = headerDetails.department
+    //     ? headerDetails.department.toUpperCase()
+    //     : "QUESTION PAPER";
+    // }
+
+    const docTitle = headerDetails.department
+      ? headerDetails.department.toUpperCase()
+      : (
+        outputType === "answer-key"
+          ? "ANSWER KEY"
+          : outputType === "questions-answers"
+            ? "QUESTIONS WITH ANSWERS"
+            : "QUESTION PAPER"
+      );
+
 
     setHelvetica("bold", 13);
     pdf.setTextColor(255, 255, 255);
@@ -806,6 +850,27 @@ const UploadPdfNotes = () => {
               className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
+          {/* .........................department............................ */}
+          {outputType === "question-paper" && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Department / Class
+              </label>
+              <input
+                type="text"
+                value={headerDetails.department}
+                onChange={(e) =>
+                  setHeaderDetails({
+                    ...headerDetails,
+                    department: e.target.value
+                  })
+                }
+                placeholder="e.g., B.Sc Computer Science / CSE - 3rd Year"
+                className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              />
+            </div>
+          )}
+
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { GENERATEDNOTES } from "../assets/assets";
-
+import axios from "axios"
 const NotesContext = createContext();
 
 export const NotesProvider = ({ children }) => {
@@ -9,18 +9,28 @@ export const NotesProvider = ({ children }) => {
 
   const refreshUser = () => {
     const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+
+
+
     if (currentUser && currentUser.role !== 'admin') {
       const allUsers = JSON.parse(localStorage.getItem('users') || '[]');
-      const latestUserData = allUsers.find(u => u.id === currentUser.id);
 
-      if (!latestUserData || latestUserData.isBlocked) {
-        localStorage.removeItem('currentUser');
-        setUserId(null);
-        window.location.href = '/login'; // Force logout to login page
-        return;
-      }
+
+      const latestUserData = Array.isArray(allUsers)
+        ? allUsers.find(u => u.id === currentUser.id)
+        : null;
+
+
+
+
+      // if (!latestUserData || latestUserData.isBlocked) {
+      //   localStorage.removeItem('currentUser');
+      //   setUserId(null);
+      //   window.location.href = '/login'; // Force logout to login page
+      //   return;
+      // }
     }
-    setUserId(currentUser?.id || null);
+    // setUserId(currentUser.id);
   };
 
   // Get current user on mount and when storage changes
@@ -32,17 +42,29 @@ export const NotesProvider = ({ children }) => {
 
   // Load initial data filtered by userId
   useEffect(() => {
-    if (!userId) {
-      setNotes([]);
-      return;
-    }
-    const allNotes = JSON.parse(localStorage.getItem("notes") || "[]");
-    const userNotes = allNotes.filter(n => n.userId === userId);
+    const fetchNotes = async () => {
+      try {
+        // setLoading(true);
 
-    // If no notes exist for user, maybe load dummy data for demonstration (optional)
-    // For now, just setting userNotes
-    setNotes(userNotes);
-  }, [userId]);
+        const res = await axios.get(
+          "http://localhost:5000/api/user/getNote",
+          { withCredentials: true }
+        );
+
+
+
+        setNotes(res.data.data || []);
+
+      } catch (err) {
+        console.error(err);
+        setNotes([]);
+      } finally {
+        // setLoading(false);
+      }
+    };
+
+     fetchNotes();
+  }, []);
 
   // Persist notes
   const saveAllNotes = (updatedNotes) => {
@@ -69,13 +91,29 @@ export const NotesProvider = ({ children }) => {
     });
   };
 
-  const deleteNote = (id) => {
-    setNotes((prev) => {
-      const updated = prev.filter((n) => n.id !== id);
-      saveAllNotes(updated);
-      return updated;
-    });
+  const deleteNote = async (id) => {
+
+
+    try {
+      const res = await axios.delete(
+        `http://localhost:5000/api/user/deleteNote/${id}`,
+        {
+          withCredentials: true
+        }
+      );
+
+      if (res.data.success) {
+        // remove from UI after backend success
+        setNotes(prev => prev.filter(note => note._id !== id));
+      } else {
+        console.error("Delete failed:", res.data.message);
+      }
+
+    } catch (error) {
+      console.error("Delete error:", error.response?.data || error.message);
+    }
   };
+
 
   return (
     <NotesContext.Provider

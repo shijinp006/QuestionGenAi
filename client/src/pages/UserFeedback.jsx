@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Star, Send, CheckCircle } from 'lucide-react';
-
+import axios from "axios"
 const UserFeedback = () => {
     const [rating, setRating] = useState(0);
     const [hover, setHover] = useState(0);
@@ -10,38 +10,48 @@ const UserFeedback = () => {
 
     const categories = ['General', 'Feature Request', 'Bug Report', 'UI/UX', 'Performance'];
 
-    const handleSubmit = (e) => {
+
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
-        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-        if (!currentUser) {
-            alert('Please login to submit feedback');
-            return;
+        try {
+            const currentUser = JSON.parse(localStorage.getItem("currentUser"));
+            if (!currentUser) {
+                alert("Please login to submit feedback");
+                return;
+            }
+
+            const newFeedback = {
+
+                rating,
+                category,
+                message,
+                status: "unread",
+                date: new Date().toISOString().split("T")[0],
+                response: null,
+            };
+
+            // ✅ POST to backend
+            const res = await axios.post(
+                "http://localhost:5000/api/user/createFeedBack",
+                newFeedback,
+                { withCredentials: true } // important for cookie auth
+            );
+
+            if (res.data.success) {
+                alert("Feedback submitted successfully!");
+                setIsSubmitted(true);
+
+                // Reset form
+                setRating(0);
+                setMessage("");
+                setCategory("General");
+            }
+        } catch (error) {
+            console.error("Feedback submission failed:", error);
+            alert("Failed to submit feedback. Please try again.");
         }
-
-        const newFeedback = {
-            id: Date.now(),
-            user: currentUser.name || 'Anonymous',
-            email: currentUser.email,
-            userId: currentUser.id,
-            rating,
-            category,
-            message,
-            status: 'unread',
-            date: new Date().toISOString().split('T')[0],
-            response: null
-        };
-
-        const existingFeedbacks = JSON.parse(localStorage.getItem('feedbacks') || '[]');
-        localStorage.setItem('feedbacks', JSON.stringify([...existingFeedbacks, newFeedback]));
-
-        setIsSubmitted(true);
-        // Reset form
-        setRating(0);
-        setMessage('');
-        setCategory('General');
     };
-
     if (isSubmitted) {
         return (
             <div className="flex flex-col items-center justify-center p-12 bg-white rounded-xl shadow-lg max-w-2xl mx-auto mt-12 animate-in fade-in zoom-in duration-300">
@@ -81,8 +91,8 @@ const UserFeedback = () => {
                             >
                                 <Star
                                     className={`w-10 h-10 ${(hover || rating) >= star
-                                            ? 'text-yellow-400 fill-current'
-                                            : 'text-gray-300'
+                                        ? 'text-yellow-400 fill-current'
+                                        : 'text-gray-300'
                                         }`}
                                 />
                             </button>
@@ -100,8 +110,8 @@ const UserFeedback = () => {
                                 type="button"
                                 onClick={() => setCategory(cat)}
                                 className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${category === cat
-                                        ? 'bg-blue-600 text-white shadow-md'
-                                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                    ? 'bg-blue-600 text-white shadow-md'
+                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                                     }`}
                             >
                                 {cat}
@@ -128,8 +138,8 @@ const UserFeedback = () => {
                     type="submit"
                     disabled={!rating || !message.trim()}
                     className={`w-full flex items-center justify-center gap-2 py-3 rounded-lg font-bold text-white transition-all ${!rating || !message.trim()
-                            ? 'bg-gray-400 cursor-not-allowed'
-                            : 'bg-blue-600 hover:bg-blue-700 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 active:translate-y-0'
+                        ? 'bg-gray-400 cursor-not-allowed'
+                        : 'bg-blue-600 hover:bg-blue-700 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 active:translate-y-0'
                         }`}
                 >
                     <Send className="w-5 h-5" />

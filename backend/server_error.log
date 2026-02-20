@@ -309,3 +309,148 @@ CONTENT:
   }
 }
 ----------------
+[2026-02-19T15:29:51.866Z] API ERROR:
+Request failed with status code 408
+RESPONSE DATA:
+{
+  "error": {
+    "message": "timeout",
+    "code": 408
+  }
+}
+----------------
+[2026-02-19T15:30:23.336Z] API ERROR:
+Request failed with status code 408
+RESPONSE DATA:
+{
+  "error": {
+    "message": "timeout",
+    "code": 408
+  }
+}
+----------------
+[2026-02-19T15:34:13.396Z] API ERROR:
+Request failed with status code 408
+RESPONSE DATA:
+{
+  "error": {
+    "message": "timeout",
+    "code": 408
+  }
+}
+----------------
+[2026-02-19T15:34:38.246Z] API ERROR:
+Request failed with status code 408
+RESPONSE DATA:
+{
+  "error": {
+    "message": "timeout",
+    "code": 408
+  }
+}
+----------------
+[2026-02-19T15:35:31.913Z] API ERROR:
+Request failed with status code 408
+RESPONSE DATA:
+{
+  "error": {
+    "message": "timeout",
+    "code": 408
+  }
+}
+----------------
+[2026-02-19T15:36:20.655Z] API ERROR:
+Request failed with status code 408
+RESPONSE DATA:
+{
+  "error": {
+    "message": "timeout",
+    "code": 408
+  }
+}
+----------------
+[2026-02-19T15:39:07.739Z] API ERROR:
+Request failed with status code 408
+RESPONSE DATA:
+{
+  "error": {
+    "message": "timeout",
+    "code": 408
+  }
+}
+----------------
+[2026-02-19T15:39:34.492Z] API ERROR:
+Request failed with status code 408
+RESPONSE DATA:
+{
+  "error": {
+    "message": "timeout",
+    "code": 408
+  }
+}
+----------------
+[2026-02-19T15:52:41.704Z] API ERROR:
+read ECONNRESET
+RESPONSE DATA:
+{}
+----------------
+[2026-02-20T08:41:32.737Z] JSON PARSE ERROR:
+Could not extract valid JSON from AI response.
+CONTENT:
+{
+  "header": {
+    "institutionName": "Bollsom",
+    "subject": "Maths",
+    "grade": "20/10/2025",
+    "timeAllowed": "2",
+    "totalMarks": 20,
+    "examTitle": "First Sem Maths Assessment"
+  },
+  "sections": [
+    {
+      "title": "Section 1: React Redux Fundamentals",
+      "questions": [
+        {
+          "id": "q1",
+          "text": "What is the primary purpose of a Redux store?",
+          "marks": 1,
+          "bloomsLevel": "remembering",
+          "options": ["To manage component state", "To handle asynchronous operations", "To store application state", "To render UI components"]
+        },
+        {
+          "id": "q2",
+          "text": "Which Redux middleware is commonly used for handling asynchronous actions?",
+          "marks": 1,
+          "bloomsLevel": "remembering",
+          "options": ["Redux-Thunk", "Redux-Saga", "Redux-Promise", "Redux-Observable"]
+        },
+        {
+          "id": "q3",
+          "text": "In Redux, what does the term 'action' represent?",
+          "marks": 1,
+          "bloomsLevel": "remembering",
+          "options": ["A UI component", "A state mutation function", "An object describing a change", "A middleware function"]
+        },
+        {
+          "id": "q4",
+          "text": "Which function connects React components to Redux store?",
+          "marks": 1,
+          "bloomsLevel": "remembering",
+          "options": ["connect()", "useSelector()", "useDispatch()", "combineReducers()"]
+        },
+        {
+          "id": "q5",
+          "text": "What is the role of a reducer in Redux?",
+          "marks": 1,
+          "bloomsLevel": "remembering",
+          "options": ["To dispatch actions", "To define initial state", "To handle side effects", "To update state based on actions"]
+        }
+      ]
+    },
+    {
+      "title": "Section 2: Redux Concepts Application",
+      "questions": [
+        {
+          "id": "q6",
+          "text": "True or False: Redux requires all state changes to be explicitly dispatched 
+----------------

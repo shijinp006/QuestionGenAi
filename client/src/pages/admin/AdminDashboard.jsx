@@ -1,87 +1,115 @@
 import React, { useEffect, useState } from 'react';
 import { Users, FileText, MessageSquare, TrendingUp, Clock } from 'lucide-react';
-
+import axios from "axios"
 const AdminDashboard = () => {
   const [stats, setStats] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
 
   useEffect(() => {
-    // Fetch data from localStorage
-    const users = JSON.parse(localStorage.getItem('users') || '[]');
-    const notes = JSON.parse(localStorage.getItem('notes') || '[]');
-    const questionPapers = JSON.parse(localStorage.getItem('questionPapers') || '[]');
-    const feedbacks = JSON.parse(localStorage.getItem('feedbacks') || '[]');
+    const fetchDashboardData = async () => {
+      try {
+        // Fetch all data in parallel with credentials
+        const [usersRes, notesRes, papersRes, feedbacksRes] = await Promise.all([
+          axios.get("http://localhost:5000/api/user/getStudents", { withCredentials: true }),
+          axios.get("http://localhost:5000/api/user/getNote", { withCredentials: true }),
+          axios.get("http://localhost:5000/api/user/getQuestionPaper", { withCredentials: true }),
+          axios.get("http://localhost:5000/api/user/getFeedBack", { withCredentials: true }),
+        ]);
+         console.log(usersRes,"user");
+         console.log(notesRes,"notes");
+         console.log(papersRes,"paper");
+         console.log(feedbacksRes,"feed");
+         
+        const users = usersRes.data.data || [];
+        const notes = notesRes.data.data || [];
+        const questionPapers = papersRes.data.data || [];
+        const feedbacks = feedbacksRes.data.data || [];
 
-    // Calculate Stats
-    const totalUsers = users.length;
-    const totalNotes = notes.length + questionPapers.length;
-    const totalFeedback = feedbacks.length;
+        // Calculate Stats
+        const totalUsers = users.length;
+        const totalNotes = notes.length + questionPapers.length;
+        const totalFeedback = feedbacks.length;
 
-    setStats([
-      {
-        title: 'Total Users',
-        value: totalUsers.toLocaleString(),
-        icon: Users,
-        color: 'bg-blue-500',
-        change: '+0%' // Placeholder for now
-      },
-      {
-        title: 'Total Content',
-        value: totalNotes.toLocaleString(),
-        icon: FileText,
-        color: 'bg-green-500',
-        change: '+0%'
-      },
-      {
-        title: 'Feedback Messages',
-        value: totalFeedback.toLocaleString(),
-        icon: MessageSquare,
-        color: 'bg-yellow-500',
-        change: '+0%'
-      },
-      {
-        title: 'Question Papers',
-        value: questionPapers.length.toLocaleString(),
-        icon: FileText,
-        color: 'bg-purple-500',
-        change: '+0%'
+        setStats([
+          {
+            title: 'Total Users',
+            value: totalUsers.toLocaleString(),
+            icon: Users,
+            color: 'bg-blue-500',
+            change: '+0%' // Placeholder
+          },
+          {
+            title: 'Total Content',
+            value: totalNotes.toLocaleString(),
+            icon: FileText,
+            color: 'bg-green-500',
+            change: '+0%'
+          },
+          {
+            title: 'Feedback Messages',
+            value: totalFeedback.toLocaleString(),
+            icon: MessageSquare,
+            color: 'bg-yellow-500',
+            change: '+0%'
+          },
+          {
+            title: 'Question Papers',
+            value: questionPapers.length.toLocaleString(),
+            icon: FileText,
+            color: 'bg-purple-500',
+            change: '+0%'
+          }
+        ]);
+
+        // Consolidate Activity
+        const activities = [
+          ...users.map(u => ({
+            type: 'user',
+            title: 'New user registered',
+            description: `${u.name} joined the platform`,
+            timestamp: new Date(u.createdAt || Date.now()).getTime(),
+            icon: Users,
+            color: 'bg-blue-500'
+          })),
+          ...notes.map(n => ({
+            type: 'note',
+            title: 'New note created',
+            description: n.title,
+            timestamp: new Date(n.createdAt || n.updatedAt).getTime(),
+            icon: FileText,
+            color: 'bg-green-500'
+          })),
+          ...questionPapers.map(qp => ({
+            type: 'paper',
+            title: 'New question paper',
+            description: qp.title,
+            timestamp: new Date(qp.createdAt).getTime(),
+            icon: FileText,
+            color: 'bg-purple-500'
+          })),
+          ...feedbacks.map(fb => ({
+            type: 'feedback',
+            title: 'New feedback received',
+            description: fb.message,
+            timestamp: new Date(fb.createdAt).getTime(),
+            icon: MessageSquare,
+            color: 'bg-yellow-500'
+          }))
+        ];
+
+        // Sort by most recent and pick last 5
+        const sortedActivity = activities
+          .sort((a, b) => b.timestamp - a.timestamp)
+          .slice(0, 5);
+
+        setRecentActivity(sortedActivity);
+
+      } catch (error) {
+        console.error("Failed to fetch dashboard data:", error);
       }
-    ]);
+    };
 
-    // Consolidate Activity
-    const activities = [
-      ...users.map(u => ({
-        type: 'user',
-        title: 'New user registered',
-        description: `${u.name} joined the platform`,
-        timestamp: u.id, // Assuming id is Date.now()
-        icon: Users,
-        color: 'bg-blue-500'
-      })),
-      ...notes.map(n => ({
-        type: 'note',
-        title: 'New note created',
-        description: n.title,
-        timestamp: new Date(n.createdAt || n.updatedAt).getTime(),
-        icon: FileText,
-        color: 'bg-green-500'
-      })),
-      ...questionPapers.map(qp => ({
-        type: 'paper',
-        title: 'New question paper',
-        description: qp.title,
-        timestamp: new Date(qp.createdAt).getTime(),
-        icon: FileText,
-        color: 'bg-purple-500'
-      }))
-    ];
-
-    // Sort by most recent
-    const sortedActivity = activities
-      .sort((a, b) => b.timestamp - a.timestamp)
-      .slice(0, 5); // Show last 5
-
-    setRecentActivity(sortedActivity);
+    fetchDashboardData();
   }, []);
 
   const formatTimeAgo = (timestamp) => {

@@ -1,61 +1,99 @@
 import React, { useState, useEffect } from 'react';
 import { Users, Search, Edit, Trash2, UserCheck, UserX } from 'lucide-react';
-
+import axios from "axios";
 const UserManagement = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [users, setUsers] = useState([]);
 
   useEffect(() => {
-    // Load data from localStorage
-    const savedUsers = JSON.parse(localStorage.getItem('users') || '[]');
-    const savedNotes = JSON.parse(localStorage.getItem('notes') || '[]');
-    const savedPapers = JSON.parse(localStorage.getItem('questionPapers') || '[]');
+    const fetchData = async () => {
+      try {
+        // ✅ Fetch users, notes, and question papers from backend
+        const [usersRes, notesRes, papersRes] = await Promise.all([
+          axios.get("http://localhost:5000/api/user/getStudents", { withCredentials: true }),
+          axios.get("http://localhost:5000/api/user/getNote", { withCredentials: true }),
+          axios.get("http://localhost:5000/api/user/getQuestionPaper", { withCredentials: true }),
+        ]);
 
-    // Enrich users with counts
-    const enrichedUsers = savedUsers.map(user => {
-      const userNotes = savedNotes.filter(n => n.userId === user.id).length;
-      const userPapers = savedPapers.filter(p => p.userId === user.id).length;
-      return {
-        ...user,
-        notesCount: userNotes + userPapers,
-        joinDate: new Date(user.id).toLocaleDateString(), // id is timestamp
-        status: user.isBlocked ? 'Blocked' : 'Active'
-      };
-    }).sort((a, b) => b.id - a.id);
+        const savedUsers = usersRes.data.data || [];
+        const savedNotes = notesRes.data.data || [];
+        const savedPapers = papersRes.data.data || [];
+       
+        
 
-    setUsers(enrichedUsers);
+        // Enrich users with counts
+        const enrichedUsers = savedUsers
+          .map((user) => {
+            const userNotes = savedNotes.filter((n) => n.userId === user.id).length;
+            const userPapers = savedPapers.filter((p) => p.userId === user.id).length;
+            return {
+              ...user,
+              notesCount: userNotes + userPapers,
+              joinDate: new Date(user.createdAt || user.id).toLocaleDateString(),
+              status: user.status === "blocked" ? "Blocked" : "Active",
+            };
+          })
+          .sort((a, b) => new Date(b.createdAt || b.id) - new Date(a.createdAt || a.id));
+
+        setUsers(enrichedUsers);
+      } catch (error) {
+        console.error("Error fetching data:", error);
+      }
+    };
+
+    fetchData();
   }, []);
 
-  const toggleBlockUser = (userId) => {
-    const allUsers = JSON.parse(localStorage.getItem('users') || '[]');
-    const updatedUsers = allUsers.map(user => {
-      if (user.id === userId) {
-        return { ...user, isBlocked: !user.isBlocked };
+const toggleBlockUser = async (userId, currentStatus) => {
+  try {
+    console.log(currentStatus,"st");
+    
+    // Determine new status
+    const newStatus = currentStatus === "Blocked" ? "Active" : "Blocked";
+
+    const res = await axios.put(
+      `http://localhost:5000/api/user/updateUserStatus/${userId}`,
+      { status: newStatus }, // send new status in body
+      { withCredentials: true } // important for cookie/session
+    );
+
+    if (res.data.success) {
+      setUsers((prev) =>
+        prev.map((user) =>
+          user._id === userId ? { ...user, status: newStatus } : user
+        )
+      );
+      alert(`User has been ${newStatus} successfully!`);
+    } else {
+      alert("Failed to update user status: " + res.data.message);
+    }
+  } catch (error) {
+    console.error("Toggle block user error:", error);
+    alert("Error updating user status. Please try again.");
+  }
+};
+
+  const deleteUser = async (userId) => {
+    if (!window.confirm("Are you sure you want to delete this user?")) return;
+
+    try {
+      // ✅ Make DELETE request to backend
+      const res = await axios.delete(`http://localhost:5000/api/user/deleteUser/${userId}`, {
+        withCredentials: true, // send cookies/session
+      });
+
+      if (res.data.success) {
+        // Update local state
+        setUsers((prev) => prev.filter((u) => u._id !== userId));
+        alert("User deleted successfully!");
+      } else {
+        alert("Failed to delete user: " + res.data.message);
       }
-      return user;
-    });
-
-    localStorage.setItem('users', JSON.stringify(updatedUsers));
-
-    // Refresh local state
-    setUsers(prev => prev.map(u => {
-      if (u.id === userId) {
-        const newIsBlocked = !u.isBlocked;
-        return { ...u, isBlocked: newIsBlocked, status: newIsBlocked ? 'Blocked' : 'Active' };
-      }
-      return u;
-    }));
+    } catch (error) {
+      console.error("Delete user error:", error);
+      alert("Error deleting user. Please try again.");
+    }
   };
-
-  const deleteUser = (userId) => {
-    if (!window.confirm('Are you sure you want to delete this user?')) return;
-
-    const allUsers = JSON.parse(localStorage.getItem('users') || '[]');
-    const updatedUsers = allUsers.filter(u => u.id !== userId);
-    localStorage.setItem('users', JSON.stringify(updatedUsers));
-    setUsers(prev => prev.filter(u => u.id !== userId));
-  };
-
   const filteredUsers = users.filter(user =>
     user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     user.email.toLowerCase().includes(searchTerm.toLowerCase())
@@ -146,7 +184,7 @@ const UserManagement = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex space-x-4">
                         <button
-                          onClick={() => toggleBlockUser(user.id)}
+                          onClick={() => toggleBlockUser(user._id , user.status)}
                           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${user.status === 'Active'
                             ? 'text-red-600 bg-red-50 hover:bg-red-100 border border-red-200'
                             : 'text-green-600 bg-green-50 hover:bg-green-100 border border-green-200'
@@ -159,7 +197,7 @@ const UserManagement = () => {
                           )}
                         </button>
                         <button
-                          onClick={() => deleteUser(user.id)}
+                          onClick={() => deleteUser(user._id)}
                           className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />

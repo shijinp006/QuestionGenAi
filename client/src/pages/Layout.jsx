@@ -9,6 +9,8 @@ const Layout = () => {
 
   useEffect(() => {
     const currentUser = localStorage.getItem('currentUser');
+  
+    
     if (!currentUser) {
       navigate('/login');
     }

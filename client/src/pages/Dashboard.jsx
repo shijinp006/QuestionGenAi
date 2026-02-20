@@ -11,6 +11,9 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const { notes, deleteNote } = useNotes();
 
+
+
+
   const colors = ["#9333ea", "#d97706", "#dc2626", "#0284c7", "#16a34a"];
 
   return (
@@ -51,18 +54,21 @@ const Dashboard = () => {
 
           return (
             <button
-              key={noteItem.id}
-              onClick={() => navigate(`/app/preview/${noteItem.id}`)}
+              key={noteItem._id}
+              onClick={() => navigate(`/app/preview/${noteItem._id}`)}
               className="
                 relative w-full sm:max-w-36 h-48
                 flex flex-col items-center justify-center gap-2
-                rounded-lg border group hover:shadow-lg transition-all
+                rounded-lg border group hover:shadow-lg transition-all 
               "
               style={{
                 background: `linear-gradient(135deg, ${baseColor}10, ${baseColor}40)`,
                 borderColor: baseColor + "40",
               }}
+
             >
+
+
               <FilePenLineIcon
                 className="size-7"
                 style={{ color: baseColor }}
@@ -99,12 +105,12 @@ const Dashboard = () => {
                 className="absolute top-1 right-1 hidden group-hover:flex gap-1"
               >
                 <TrashIcon
-                  onClick={() => deleteNote(noteItem.id)}
+                  onClick={() => deleteNote(noteItem._id)}
                   className="size-7 p-1.5 hover:bg-white/50 rounded transition"
                 />
                 <PencilIcon
                   onClick={() =>
-                    navigate(`/app/notegen/${noteItem.id}`)
+                    navigate(`/app/notegen/${noteItem._id}`)
                   }
                   className="size-7 p-1.5 hover:bg-white/50 rounded transition"
                 />

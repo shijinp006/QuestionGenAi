@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Download, Trash2, Eye, FileText, Key, BookOpen, Calendar, Hash } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { OutfitRegular } from '../fonts/outfitFonts';
-
+import axios from 'axios';
 // Bloom's Taxonomy Levels (same as UploadPdfNotes)
 const BLOOMS_LEVELS = {
   remembering: "Remembering",
@@ -27,36 +27,87 @@ const AllFiles = () => {
   const [viewMode, setViewMode] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editedFile, setEditedFile] = useState(null);
+  console.log(savedFiles, "sva");
 
   // Load saved files from localStorage
+  // useEffect(() => {
+  //   const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+  //   if (currentUser) {
+  //     const allFiles = JSON.parse(localStorage.getItem('questionPapers') || '[]');
+  //     console.log(allFiles,"files");
+
+  //     const userFiles = allFiles.filter(file => file.userId === currentUser.id);
+  //     setSavedFiles(userFiles);
+  //   } else {
+  //     setSavedFiles([]);
+  //   }
+  // }, []);
+
+
   useEffect(() => {
-    const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-    if (currentUser) {
-      const allFiles = JSON.parse(localStorage.getItem('questionPapers') || '[]');
-      const userFiles = allFiles.filter(file => file.userId === currentUser.id);
-      setSavedFiles(userFiles);
-    } else {
-      setSavedFiles([]);
-    }
+    const fetchUserFiles = async () => {
+      try {
+        const response = await axios.get(
+          "http://localhost:5000/api/user/getQuestionPaper", // 👈 full HTTP URL
+          {
+            withCredentials: true, // send cookies/session
+          }
+        );
+
+        if (response.data.success) {
+          setSavedFiles(response.data.data);
+        } else {
+          setSavedFiles([]);
+        }
+      } catch (error) {
+        console.error("Error fetching files:", error);
+        setSavedFiles([]);
+      }
+    };
+
+    fetchUserFiles();
   }, []);
 
+
+
+  console.log(savedFiles, "saved");
+  console.log(selectedFile, "selected");
+
+
   // Delete a file
-  const deleteFile = (fileId) => {
-    if (window.confirm('Are you sure you want to delete this file?')) {
-      const allFiles = JSON.parse(localStorage.getItem('questionPapers') || '[]');
-      const updatedAllFiles = allFiles.filter(file => file.id !== fileId);
-      localStorage.setItem('questionPapers', JSON.stringify(updatedAllFiles));
+  const deleteFile = async (fileId) => {
+    const confirmDelete = window.confirm(
+      "Are you sure you want to delete this file?"
+    );
 
-      const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-      const userFiles = updatedAllFiles.filter(file => file.userId === currentUser.id);
-      setSavedFiles(userFiles);
+    if (!confirmDelete) return;
 
-      // Close view mode if the deleted file was being viewed
-      if (selectedFile && selectedFile.id === fileId) {
-        setSelectedFile(null);
-        setViewMode(false);
-        setIsEditing(false);
+    try {
+      const response = await axios.delete(
+        `http://localhost:5000/api/user/deleteQuestionPaper/${fileId}`,
+        {
+          withCredentials: true, // ✅ send auth cookies
+        }
+      );
+
+      if (response.data.success) {
+        // 🪄 Update state after delete
+        setSavedFiles((prev) =>
+          prev.filter((file) => file._id !== fileId)
+        );
+
+        // 🧼 Close view if deleted file was open
+        if (selectedFile && selectedFile._id === fileId) {
+          setSelectedFile(null);
+          setViewMode(false);
+          setIsEditing(false);
+        }
+
+        alert("File deleted successfully!");
       }
+    } catch (error) {
+      console.error("Delete failed:", error);
+      alert("Failed to delete file");
     }
   };
 
@@ -72,30 +123,49 @@ const AllFiles = () => {
   };
 
   // Save changes to localStorage
-  const saveChanges = () => {
-    const allFiles = JSON.parse(localStorage.getItem('questionPapers') || '[]');
-    const fileIndex = allFiles.findIndex(f => f.id === editedFile.id);
-
-    if (fileIndex !== -1) {
-      // Calculate total marks based on structure
-      // Note: If paperStructure doesn't exist in saved file, we use totalMarks
+  const saveChanges = async () => {
+    try {
+      // 🧮 Calculate total marks
       const totalMarks = editedFile.paperStructure
-        ? editedFile.paperStructure.reduce((sum, s) => sum + (s.totalMarks || 0), 0)
+        ? editedFile.paperStructure.reduce(
+          (sum, s) => sum + (s.totalMarks || 0),
+          0
+        )
         : editedFile.totalMarks;
 
-      const updatedFile = { ...editedFile, totalMarks, updatedAt: new Date().toISOString() };
+      const updatedFile = {
+        ...editedFile,
+        totalMarks,
+      };
 
-      allFiles[fileIndex] = updatedFile;
-      localStorage.setItem('questionPapers', JSON.stringify(allFiles));
+      // 🚀 API CALL
+      const response = await axios.put(
+        `http://localhost:5000/api/user/updateQuestionPaper/${editedFile._id}`,
+        updatedFile,
+        {
+          withCredentials: true,
+        }
+      );
 
-      // Update local state
-      const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-      const userFiles = allFiles.filter(file => file.userId === currentUser.id);
-      setSavedFiles(userFiles);
-      setSelectedFile(updatedFile);
-      setIsEditing(false);
-      setEditedFile(null);
-      alert('Changes saved successfully!');
+      if (response.data.success) {
+        const updatedPaper = response.data.data;
+
+        // 🪄 Update UI state
+        setSavedFiles((prev) =>
+          prev.map((file) =>
+            file._id === updatedPaper._id ? updatedPaper : file
+          )
+        );
+
+        setSelectedFile(updatedPaper);
+        setIsEditing(false);
+        setEditedFile(null);
+
+        alert("Changes saved successfully!");
+      }
+    } catch (error) {
+      console.error("Update failed:", error);
+      alert("Failed to save changes");
     }
   };
 
@@ -130,6 +200,8 @@ const AllFiles = () => {
 
   // Download PDF for a saved file (Ported from UploadPdfNotes)
   const downloadFilePDF = (file) => {
+
+
     const pdf = new jsPDF({ unit: "mm", format: "a4" });
 
     // ── Page geometry ──────────────────────────────────────────
@@ -140,7 +212,12 @@ const AllFiles = () => {
     const CONTENT_W = PW - ML - MR;  // 180 mm usable
     const RIGHT = PW - MR;           // 195
 
-    const totalMarks = file.totalMarks;
+    const totalMarks = file.paperStructure.reduce((acc, section) => {
+      return acc + (section.numQuestions * section.marksPerQuestion);
+    }, 0);
+
+
+    ;
     const headerDetails = file.headerDetails || {};
     const outputType = file.outputType;
 
@@ -211,12 +288,22 @@ const AllFiles = () => {
     hRule(y, 0.4, [180, 180, 180]);
     y += 5;
 
-    const docTitle =
-      outputType === "answer-key"
-        ? "ANSWER KEY"
-        : outputType === "questions-answers"
-          ? "QUESTIONS WITH ANSWERS"
-          : "QUESTION PAPER";
+    // const docTitle =
+    //   outputType === "answer-key"
+    //     ? "ANSWER KEY"
+    //     : outputType === "questions-answers"
+    //       ? "QUESTIONS WITH ANSWERS"
+    //       : "QUESTION PAPER";
+
+    const docTitle = headerDetails.department
+      ? headerDetails.department.toUpperCase()
+      : (
+        outputType === "answer-key"
+          ? "ANSWER KEY"
+          : outputType === "questions-answers"
+            ? "QUESTIONS WITH ANSWERS"
+            : "QUESTION PAPER"
+      );
 
     setHelvetica("bold", 13);
     pdf.setTextColor(255, 255, 255);
@@ -505,7 +592,7 @@ const AllFiles = () => {
                   Download PDF
                 </button>
                 <button
-                  onClick={() => deleteFile(selectedFile.id)}
+                  onClick={() => deleteFile(selectedFile._id)}
                   className="flex items-center gap-2 px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 shadow-sm"
                 >
                   <Trash2 size={16} />
@@ -603,7 +690,11 @@ const AllFiles = () => {
                   <div className="flex flex-wrap gap-x-6 gap-y-2 mt-2 text-sm text-gray-600">
                     <p><strong>Created:</strong> {formatDate(displayFile.createdAt)}</p>
                     {displayFile.headerDetails?.subjectName && <p><strong>Subject:</strong> {displayFile.headerDetails.subjectName}</p>}
-                    <p><strong>Total Marks:</strong> <span className="text-blue-600 font-bold">{displayFile.totalMarks}</span></p>
+                    <p><strong>Total Marks:</strong> <span className="text-blue-600 font-bold">  {displayFile.paperStructure?.reduce(
+                      (sum, section) =>
+                        sum + (section.numQuestions * section.marksPerQuestion),
+                      0
+                    )}</span></p>
                   </div>
                 </>
               )}
@@ -736,7 +827,7 @@ const AllFiles = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {savedFiles.map((file) => (
-            <div key={file.id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 group">
+            <div key={file._id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 group">
               <div className="p-6">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">
@@ -744,7 +835,7 @@ const AllFiles = () => {
                       {getOutputIcon(file.outputType)}
                     </div>
                     <div>
-                      <h3 className="font-bold text-gray-800 text-lg line-clamp-2 leading-tight">{file.title}</h3>
+                      <h3 className="font-bold text-gray-800 text-lg line-clamp-2 leading-tight">{file.outputType}</h3>
                       <div className="flex items-center gap-2 text-xs text-gray-400 mt-1 font-medium">
                         <Calendar size={12} />
                         {new Date(file.createdAt).toLocaleDateString()}
@@ -760,7 +851,13 @@ const AllFiles = () => {
                   </div>
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-gray-500">Total Marks</span>
-                    <span className="font-bold text-blue-600">{file.totalMarks}</span>
+                    <span className="font-bold text-blue-600">
+                      {file.paperStructure?.reduce(
+                        (sum, section) =>
+                          sum + (section.numQuestions * section.marksPerQuestion),
+                        0
+                      )}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-gray-500">Type</span>
@@ -786,7 +883,7 @@ const AllFiles = () => {
                     <Download size={18} />
                   </button>
                   <button
-                    onClick={() => deleteFile(file.id)}
+                    onClick={() => deleteFile(file._id)}
                     className="flex items-center justify-center p-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
                     title="Delete File"
                   >

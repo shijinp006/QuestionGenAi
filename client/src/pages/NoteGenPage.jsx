@@ -6,9 +6,11 @@ import jsPDF from "jspdf";
 import { OutfitRegular } from "../fonts/outfitFonts";
 import { useNotes } from "../context/NotesContext";
 import { Loader2 } from "lucide-react";
-
+import axios from "axios"
 const NoteGenPage = () => {
   const { id } = useParams(); // "new" or note id
+  console.log(id,"ii");
+  
   const navigate = useNavigate();
   const { notes, addNote, updateNote } = useNotes();
 
@@ -17,15 +19,17 @@ const NoteGenPage = () => {
     { id: crypto.randomUUID(), topic: "", answer: "" },
   ]);
 
+
+
   const [aiLoadingId, setAiLoadingId] = useState(null);
   const [answerLength, setAnswerLength] = useState("short"); // short | long
   const [difficulty, setDifficulty] = useState("easy"); // easy | exam | advanced
 
   /* 🔹 Load existing note (edit mode) */
   useEffect(() => {
-    if (!id || id === "new") return;
+    if (!id) return;
 
-    const existingNote = notes.find((n) => n.id === id);
+    const existingNote = notes.find((n) => n._id === id);
     if (existingNote) {
       setNoteTitle(existingNote.title);
       setSections(existingNote.sections);
@@ -99,7 +103,7 @@ const NoteGenPage = () => {
   };
 
   /* 🔹 Generate PDF + Save note */
-  const generatePDF = () => {
+  const generatePDF = async () => {
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
     pdf.addFileToVFS("Outfit-Regular.ttf", OutfitRegular);
@@ -147,12 +151,55 @@ const NoteGenPage = () => {
 
     pdf.save("notes.pdf");
 
-    const savedId = saveNote();
-    navigate(`/app/preview/${savedId}`);
+    // ----------------------------------
+    // SAVE OR UPDATE NOTE
+    // ----------------------------------
+
+    try {
+      let response;
+
+      const payload = {
+        title: noteTitle,
+        sections,
+        answerLength,
+        difficulty
+      };
+
+      // ✨ If ID exists → UPDATE
+      if (id && id !=="new") {
+        response = await axios.put(
+          `http://localhost:5000/api/user/updateNote/${id}`,
+          payload,
+          { withCredentials: true }
+        );
+
+        console.log("Updated:", response.data);
+      }
+      // ✨ Else → CREATE
+      else {
+        response = await axios.post(
+          "http://localhost:5000/api/user/createNote",
+          payload,
+          { withCredentials: true }
+        );
+
+        console.log("Created:", response.data);
+      }
+
+      if (response.data?.data?._id) {
+        const savedId = response.data.data._id;
+        navigate(`/app/preview/${savedId}`);
+      }
+
+    } catch (error) {
+      console.error("Save/Edit Error:", error.response?.data || error.message);
+    }
   };
+
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
         {/* LEFT FORM */}
@@ -241,7 +288,7 @@ const NoteGenPage = () => {
                     <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
                   </div>
                 )}
-                
+
               </div>
               <button
                 onClick={() => generateWithAI(index)}

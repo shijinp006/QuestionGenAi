@@ -1,18 +1,60 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MessageSquare, Star, Search, Reply, Archive, Trash2 } from 'lucide-react';
-
+import axios from "axios";
 const Feedback = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState('all');
+  const [feedbacks, setFeedbacks] = useState([]);
 
-  const [feedbacks, setFeedbacks] = useState(() => {
-    const saved = localStorage.getItem('feedbacks');
-    return saved ? JSON.parse(saved) : [];
-  });
+
+  useEffect(() => {
+    const fetchFeedbacks = async () => {
+      try {
+        const res = await axios.get("http://localhost:5000/api/user/getFeedBack", {
+          withCredentials: true, // send JWT cookies/session
+        });
+        console.log(res, "fee");
+
+
+        if (res.data.success) {
+          setFeedbacks(res.data.data);
+        } else {
+          console.error("Failed to fetch feedbacks:", res.data.message);
+        }
+      } catch (error) {
+        console.error("Error fetching feedbacks:", error);
+      }
+    };
+
+    fetchFeedbacks();
+  }, []); // run once on mount
+
+  const handleDelete = async (id) => {
+
+    
+    if (!window.confirm("Are you sure you want to delete this feedback?")) return;
+
+    try {
+      const res = await axios.delete(`http://localhost:5000/api/user/deleteFeedback/${id}`, {
+        withCredentials: true, // send JWT/cookie
+      });
+
+      if (res.data.success) {
+        alert("Feedback deleted successfully!");
+        // Update state
+        setFeedbacks((prev) => prev.filter((fb) => fb._id !== id));
+      } else {
+        alert("Failed to delete feedback: " + res.data.message);
+      }
+    } catch (error) {
+      console.error("Delete feedback error:", error);
+      alert("Error deleting feedback. Please try again.");
+    }
+  };
 
   const filteredFeedbacks = feedbacks
     .filter(feedback => {
-      const matchesSearch = feedback.user.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      const matchesSearch = feedback?.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
         feedback.message.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesFilter = filter === 'all' || feedback.status === filter;
       return matchesSearch && matchesFilter;
@@ -85,7 +127,7 @@ const Feedback = () => {
               <div className="flex items-start space-x-4">
                 <div className="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center">
                   <span className="text-white font-medium">
-                    {feedback.user.split(' ').map(n => n[0]).join('')}
+                    {feedback.name.split(' ').map(n => n[0]).join('')}
                   </span>
                 </div>
                 <div className="flex-1">
@@ -123,7 +165,7 @@ const Feedback = () => {
                 <button className="p-2 text-yellow-600 hover:bg-yellow-50 rounded-lg">
                   <Archive className="w-4 h-4" />
                 </button>
-                <button className="p-2 text-red-600 hover:bg-red-50 rounded-lg">
+                <button className="p-2 text-red-600 hover:bg-red-50 rounded-lg" onClick={()=>handleDelete(feedback._id)}>
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

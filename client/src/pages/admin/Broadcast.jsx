@@ -1,18 +1,56 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Send, Users, UserCheck, Mail, Clock, CheckCircle, XCircle } from 'lucide-react';
-
+import axios from "axios"
 const Broadcast = () => {
   const [broadcastType, setBroadcastType] = useState('all');
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [message, setMessage] = useState('');
   const [subject, setSubject] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [sentBroadcasts, setSentBroadcasts] = useState(() => {
-    const saved = localStorage.getItem('broadcasts');
-    return saved ? JSON.parse(saved) : [];
-  });
 
-  const users = JSON.parse(localStorage.getItem('users') || '[]');
+  const [sentBroadcasts, setSentBroadcasts] = useState([]);
+
+
+  const [users, setUsers] = useState([]);
+
+  useEffect(() => {
+    const fetchBroadcasts = async () => {
+      try {
+        const res = await axios.get("http://localhost:5000/api/admin/getBroadcasts", {
+          withCredentials: true, // include cookies/session
+        });
+
+
+
+
+        if (res.data && res.data.success) {
+          setSentBroadcasts(res.data.data); // store fetched broadcasts
+        }
+      } catch (error) {
+        console.error("Error fetching broadcasts:", error);
+      }
+    };
+
+    fetchBroadcasts();
+  }, []);
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const res = await axios.get("http://localhost:5000/api/user/getStudents", {
+          withCredentials: true, // send cookies/session
+        });
+
+        if (res.data.success) {
+          setUsers(res.data.data); // assuming backend returns { success: true, data: [...] }
+        }
+      } catch (error) {
+        console.error("Error fetching users:", error);
+      }
+    };
+
+    fetchUsers();
+  }, []);
 
   const handleUserSelect = (userId) => {
     setSelectedUsers(prev =>
@@ -24,44 +62,55 @@ const Broadcast = () => {
 
   const handleSendBroadcast = async () => {
     if (!subject.trim() || !message.trim()) {
-      alert('Please fill in both subject and message');
+      alert("Please fill in both subject and message");
       return;
     }
 
-    if (broadcastType === 'specific' && selectedUsers.length === 0) {
-      alert('Please select at least one user');
+    if (broadcastType === "specific" && selectedUsers.length === 0) {
+      alert("Please select at least one user");
       return;
     }
 
     setIsSending(true);
 
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    try {
+      // Make API call to create broadcast
+      const res = await axios.post(
+        "http://localhost:5000/api/admin/createBroadCast", // replace with your backend endpoint
+        {
+          subject,
+          message,
+          broadcastType,
+          selectedUsers, // only relevant if broadcastType === "specific"
+        },
+        {
+          withCredentials: true, // send cookies/session
+        }
+      );
 
-    const newBroadcast = {
-      id: Date.now(),
-      subject,
-      message,
-      type: broadcastType,
-      targetUserIds: broadcastType === 'specific' ? selectedUsers : [],
-      recipients: broadcastType === 'all' ? 'All Users' : `Selected Users (${selectedUsers.length})`,
-      sentAt: new Date().toLocaleString(),
-      status: 'sent'
-    };
+      if (res.data.success) {
+        const newBroadcast = res.data.data; // the created broadcast returned from backend
 
-    const updatedBroadcasts = [newBroadcast, ...sentBroadcasts];
-    setSentBroadcasts(updatedBroadcasts);
-    localStorage.setItem('broadcasts', JSON.stringify(updatedBroadcasts));
+        // Update local state to show in UI
+        setSentBroadcasts(prev => [newBroadcast, ...prev]);
 
-    setSubject('');
-    setMessage('');
-    setSelectedUsers([]);
-    setBroadcastType('all');
-    setIsSending(false);
+        // Reset form
+        setSubject("");
+        setMessage("");
+        setSelectedUsers([]);
+        setBroadcastType("all");
 
-    alert('Broadcast sent successfully!');
+        alert("Broadcast sent successfully!");
+      } else {
+        alert("Failed to send broadcast: " + res.data.message);
+      }
+    } catch (error) {
+      console.error("Error sending broadcast:", error);
+      alert("Error sending broadcast: " + error.message);
+    } finally {
+      setIsSending(false);
+    }
   };
-
   return (
     <div className="p-8">
       <div className="mb-8">
@@ -111,11 +160,11 @@ const Broadcast = () => {
               </label>
               <div className="max-h-40 overflow-y-auto border border-gray-300 rounded-lg p-3">
                 {users.map(user => (
-                  <label key={user.id} className="flex items-center py-1">
+                  <label key={user._id} className="flex items-center py-1">
                     <input
                       type="checkbox"
-                      checked={selectedUsers.includes(user.id)}
-                      onChange={() => handleUserSelect(user.id)}
+                      checked={selectedUsers.includes(user._id)}
+                      onChange={() => handleUserSelect(user._id)}
                       className="mr-3"
                     />
                     <div className="flex items-center">
@@ -168,8 +217,8 @@ const Broadcast = () => {
             onClick={handleSendBroadcast}
             disabled={isSending}
             className={`w-full flex items-center justify-center px-4 py-3 rounded-lg font-medium transition-colors ${isSending
-                ? 'bg-gray-400 cursor-not-allowed'
-                : 'bg-blue-500 hover:bg-blue-600 text-white'
+              ? 'bg-gray-400 cursor-not-allowed'
+              : 'bg-blue-500 hover:bg-blue-600 text-white'
               }`}
           >
             {isSending ? (

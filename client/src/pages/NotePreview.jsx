@@ -6,8 +6,13 @@ const NotePreview = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { notes } = useNotes();
+  
+  // console.log(notes,"note");
+  // console.log(id,"id");
+  
 
-  const note = notes.find((n) => n.id === id);
+  const note = notes.find((n) => n._id === id );
+// console.log(note,"notee");
 
   if (!note) {
     return (
@@ -35,7 +40,7 @@ const NotePreview = () => {
         </div>
 
         <button
-          onClick={() => navigate(`/app/notegen/${note.id}`)}
+          onClick={() => navigate(`/app/notegen/${note._id}`)}
           className="
             flex items-center gap-2
             px-4 py-2 rounded-lg

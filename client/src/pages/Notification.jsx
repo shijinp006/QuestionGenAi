@@ -1,37 +1,67 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, Calendar, Info, AlertCircle, CheckCircle2, Trash2 } from 'lucide-react';
-
+import axios from "axios";
 const Notification = () => {
     const [notifications, setNotifications] = useState([]);
     const [userId, setUserId] = useState(null);
 
-    useEffect(() => {
-        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-        if (currentUser) {
-            setUserId(currentUser.id);
-            refreshNotifications(currentUser.id);
+
+    const refreshNotifications = async () => {
+        // setLoading(true);
+        // setError(null);
+
+        try {
+            const response = await axios.get("http://localhost:5000/api/admin/getBroadcasts", {
+                withCredentials: true, // send JWT cookie
+            });
+
+            console.log(response, "not");
+
+            if (response.data.success) {
+                setNotifications(response.data.data);
+            } else {
+                // setError("Failed to fetch notifications");
+            }
+        } catch (err) {
+            console.error("Error fetching notifications:", err);
+            // setError(err.message || "Server error");
+        } finally {
+            // setLoading(false);
         }
+    };
+
+    useEffect(() => {
+        refreshNotifications();
     }, []);
 
-    const refreshNotifications = (currentUserId) => {
-        const broadcasts = JSON.parse(localStorage.getItem('broadcasts') || '[]');
-        const deletedIds = JSON.parse(localStorage.getItem(`deletedNotifications_${currentUserId}`) || '[]');
+    const handleDelete = async (broadcastId) => {
+    
+        
+        if (!broadcastId) return;
 
-        const filtered = broadcasts.filter(b => {
-            const isTargeted = b.type === 'all' || (b.targetUserIds && b.targetUserIds.includes(currentUserId));
-            const isNotDeleted = !deletedIds.includes(b.id);
-            return isTargeted && isNotDeleted;
-        });
-        setNotifications(filtered);
+        // Quick confirmation
+        if (!window.confirm("Are you sure you want to delete this broadcast?")) return;
+
+        try {
+            const res = await axios.put(
+                `http://localhost:5000/api/admin/removeBroadcast/${broadcastId}`,
+                {},
+                { withCredentials: true }
+            );
+
+            if (res.data.success) {
+                refreshNotifications(userId); // Refresh broadcasts
+                alert("Broadcast removed successfully!");
+            } else {
+                console.error("Failed to remove broadcast:", res.data.message);
+                alert("Failed to remove broadcast");
+            }
+        } catch (error) {
+            console.error("Error deleting broadcast:", error);
+            alert("Error deleting broadcast. Check console.");
+        }
     };
 
-    const handleDelete = (noteId) => {
-        if (!userId) return;
-        const deletedIds = JSON.parse(localStorage.getItem(`deletedNotifications_${userId}`) || '[]');
-        const updatedDeleted = [...deletedIds, noteId];
-        localStorage.setItem(`deletedNotifications_${userId}`, JSON.stringify(updatedDeleted));
-        refreshNotifications(userId);
-    };
 
     return (
         <div className="p-8 max-w-4xl mx-auto">
@@ -65,7 +95,7 @@ const Notification = () => {
                                                 {note.sentAt}
                                             </div>
                                             <button
-                                                onClick={() => handleDelete(note.id)}
+                                                onClick={() => handleDelete(note._id)}
                                                 className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                                                 title="Delete notification"
                                             >

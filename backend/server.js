@@ -2,14 +2,41 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import axios from "axios";
+import mongoose from "mongoose";
+import cookieParser from "cookie-parser";
+import userRoutes from "./User/routes/user.routes.js";
+import authRoutes from "./Auth/auth.routes.js";
+import NoteRoutes from "./User/routes/noteRoutes.js"
+import QuestionPapeRoutes from "./User/routes/questionPaperRoutes.js"
+import FeedBackRoutes from "./User/routes/feedbackRoutes.js"
+import BroadcastRoutes from "./Admin/routes/broadCastRoute.js";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
+// CORS configuration
+app.use(
+  cors({
+    origin: "http://localhost:5173", // React app
+    credentials: true
+  })
+);
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+// User routes
+app.use("/api/user", userRoutes);
+app.use("/api/user", NoteRoutes);
+app.use("/api/user", QuestionPapeRoutes);
+app.use("/api/user", FeedBackRoutes);
+app.use("/api/admin", BroadcastRoutes);
+
+
+// Auth routes (login)
+app.use("/api/auth", authRoutes);
 
 app.get("/", (req, res) => {
   res.send("AI backend is running");
@@ -860,6 +887,26 @@ You must return only the JSON object. Do not include markdown code blocks.
     const errorMessage = error.response?.data?.error?.message || error.message;
     res.status(500).json({ error: "Failed to generate paper", details: errorMessage });
   }
+});
+
+// MongoDB connection
+const MONGODB_URI = process.env.MONGODB_URI || "mongodb+srv://shijinp9404_db_user:ta6XJgeQNXTd2RNS@cluster0.67fsv62.mongodb.net/?appName=Cluster0";
+
+mongoose.connect(MONGODB_URI)
+  .then(() => {
+    console.log("✅ MongoDB connected successfully");
+  })
+  .catch((error) => {
+    console.error("❌ MongoDB connection error:", error.message);
+  });
+
+// Handle MongoDB connection events
+mongoose.connection.on("disconnected", () => {
+  console.log("⚠️ MongoDB disconnected");
+});
+
+mongoose.connection.on("error", (error) => {
+  console.error("❌ MongoDB error:", error);
 });
 
 console.log("Starting server...");
