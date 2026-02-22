@@ -110,11 +110,17 @@ export const updateQuestionPaper = async (req, res) => {
       generatedQuestions,
       outputType,
     } = req.body;
+   
+
+
+    
+    
 
     /* ==============================
        SAFE JSON PARSING
     ============================== */
 
+ 
     if (typeof headerDetails === "string") {
       headerDetails = JSON.parse(headerDetails);
     }

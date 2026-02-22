@@ -28,6 +28,8 @@ const AllFiles = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [editedFile, setEditedFile] = useState(null);
   console.log(savedFiles, "sva");
+  console.log(editedFile, "editedFil");
+
 
   // Load saved files from localStorage
   // useEffect(() => {
@@ -138,6 +140,11 @@ const AllFiles = () => {
         totalMarks,
       };
 
+      console.log(updatedFile, "up");
+
+
+
+
       // 🚀 API CALL
       const response = await axios.put(
         `http://localhost:5000/api/user/updateQuestionPaper/${editedFile._id}`,
@@ -182,15 +189,21 @@ const AllFiles = () => {
   };
 
   const updateQuestion = (sectionIndex, qIndex, field, value) => {
+
+
     const newQuestions = [...editedFile.generatedQuestions];
     newQuestions[sectionIndex].questions[qIndex] = {
       ...newQuestions[sectionIndex].questions[qIndex],
       [field]: value
     };
+    console.log(newQuestions, "new");
+
     setEditedFile(prev => ({ ...prev, generatedQuestions: newQuestions }));
   };
 
   const updateOption = (sectionIndex, qIndex, oIndex, value) => {
+
+
     const newQuestions = [...editedFile.generatedQuestions];
     const options = [...newQuestions[sectionIndex].questions[qIndex].options];
     options[oIndex] = value;
@@ -720,15 +733,17 @@ const AllFiles = () => {
                         <span className="font-bold text-blue-600 min-w-[2rem]">Q{qIndex + 1}.</span>
                         <div className="flex-1">
                           {isEditing ? (
-                            <textarea
-                              value={question.question || question.text}
-                              onChange={(e) => updateQuestion(sectionIndex, qIndex, 'question', e.target.value)}
+                            <input
+                              type='text'
+                              value={question.text || ""}
+                              onChange={(e) =>updateQuestion(sectionIndex, qIndex, "text", e.target.value)
+                              }
                               rows={2}
                               className="w-full p-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 outline-none bg-white font-medium"
                             />
                           ) : (
                             <div className="font-medium text-gray-800">
-                              {question.question || question.text}
+                              {question.text}
                               {question.bloomsLevel && (
                                 <span className="text-[10px] bg-blue-50 text-blue-600 ml-2 px-1.5 py-0.5 rounded border border-blue-100 uppercase font-bold align-middle">
                                   {BLOOMS_LEVELS[question.bloomsLevel.toLowerCase()] || question.bloomsLevel}
